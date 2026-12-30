@@ -712,6 +712,10 @@ struct Values {
     SwitchableSetting<bool> enable_accurate_vibrations{linkage, false, "enable_accurate_vibrations",
                                                        Category::Controls};
 
+    // [RenHDrum] Wired DualSense voice coils. Only active when renhdrum.dll (0.9.0 or newer) sits
+    // next to the executable; other controllers and the Bluetooth path keep the standard rumble.
+    SwitchableSetting<bool> enable_hd_rumble{linkage, false, "enable_hd_rumble", Category::Controls};
+
     SwitchableSetting<bool> motion_enabled{linkage, true, "motion_enabled", Category::Controls};
     Setting<std::string> udp_input_servers{linkage, "127.0.0.1:26760", "udp_input_servers",
                                            Category::Controls};
