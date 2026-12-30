@@ -196,6 +196,10 @@ void EmulatedController::LoadDevices() {
     output_params[2].Set("output", true);
     output_params[3].Set("output", true);
     output_params[4].Set("output", true);
+    // [RenHDrum] Left/right half of the emulated controller, for outputs that drive one pad's two
+    // sides separately (HD rumble voice coils).
+    output_params[LeftIndex].Set("pad", 0);
+    output_params[RightIndex].Set("pad", 1);
 
     LoadTASParams();
     LoadVirtualGamepadParams();
@@ -1272,7 +1276,10 @@ bool EmulatedController::SetVibration(DeviceIndex device_index, const VibrationV
         return false;
     }
 
-    if (!Settings::values.enable_accurate_vibrations.GetValue()) {
+    // HD rumble carries sub-packets of a few milliseconds, so the 15 ms limiter must not run for a
+    // pad the library is driving (it does its own pacing). Every other pad keeps the filter.
+    if (!Settings::values.enable_accurate_vibrations.GetValue() &&
+        !output_devices[index]->IsHdRumbleActive()) {
         using std::chrono::duration_cast;
         using std::chrono::milliseconds;
         using std::chrono::steady_clock;
