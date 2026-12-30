@@ -363,6 +363,12 @@ public:
         return false;
     }
 
+    // True while HD rumble (RenHDrum) is driving this output. Such a pad plays the game's notes
+    // itself, so the 15 ms vibration limiter is skipped for it only.
+    virtual bool IsHdRumbleActive() const {
+        return false;
+    }
+
     virtual DriverResult SetPollingMode([[maybe_unused]] PollingMode polling_mode) {
         return DriverResult::NotSupported;
     }
