@@ -40,6 +40,7 @@ ConfigureVibration::ConfigureVibration(QWidget* parent, Core::HID::HIDCore& hid_
 
     ui->checkBoxAccurateVibration->setChecked(
         Settings::values.enable_accurate_vibrations.GetValue());
+    ui->checkBoxHdRumble->setChecked(Settings::values.enable_hd_rumble.GetValue());
 
     if (!Settings::IsConfiguringGlobal()) {
         ui->checkBoxAccurateVibration->setDisabled(true);
@@ -67,6 +68,7 @@ void ConfigureVibration::ApplyConfiguration() {
 
     Settings::values.enable_accurate_vibrations.SetValue(
         ui->checkBoxAccurateVibration->isChecked());
+    Settings::values.enable_hd_rumble.SetValue(ui->checkBoxHdRumble->isChecked());
 }
 
 void ConfigureVibration::changeEvent(QEvent* event) {
