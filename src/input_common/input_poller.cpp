@@ -822,6 +822,10 @@ public:
         return input_engine->IsVibrationEnabled(identifier);
     }
 
+    bool IsHdRumbleActive() const override {
+        return input_engine->IsHdRumbleActive(identifier);
+    }
+
     Common::Input::DriverResult SetPollingMode(Common::Input::PollingMode polling_mode) override {
         return input_engine->SetPollingMode(identifier, polling_mode);
     }
