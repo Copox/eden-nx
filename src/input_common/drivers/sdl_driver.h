@@ -71,6 +71,8 @@ public:
 
     bool IsVibrationEnabled(const PadIdentifier& identifier) override;
 
+    bool IsHdRumbleActive(const PadIdentifier& identifier) override;
+
 private:
     void InitJoystick(int joystick_index);
     void CloseJoystick(SDL_Joystick* sdl_joystick);
@@ -120,7 +122,7 @@ private:
 
     /// Map of GUID of a list of corresponding virtual Joysticks
     ankerl::unordered_dense::map<Common::UUID, std::vector<std::shared_ptr<SDLJoystick>>> joystick_map;
-    std::mutex joystick_map_mutex;
+    mutable std::mutex joystick_map_mutex;
 
     bool start_thread = false;
     std::atomic<bool> initialized = false;
