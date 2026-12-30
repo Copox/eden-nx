@@ -131,6 +131,11 @@ public:
         return false;
     }
 
+    // Returns true while HD rumble (RenHDrum) is driving this pad
+    virtual bool IsHdRumbleActive([[maybe_unused]] const PadIdentifier& identifier) {
+        return false;
+    }
+
     // Sets polling mode to a controller
     virtual Common::Input::DriverResult SetPollingMode(
         [[maybe_unused]] const PadIdentifier& identifier,
