@@ -2086,7 +2086,7 @@ void MainWindow::BootGame(const QString& filename, Service::AM::FrontendAppletPa
     if (loader != nullptr) {
         loader->ReadProgramId(title_id);
     }
-    // [Online] Splatoon 3 mod check, online schedule/BCAT refresh, cloud save pull.
+    // [Online] Online schedule/BCAT refresh, cloud save pull.
     if (!OnlineBeforeBoot(title_id)) {
         return;
     }
