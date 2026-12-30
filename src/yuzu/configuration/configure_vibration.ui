@@ -510,6 +510,16 @@
         </property>
        </widget>
       </item>
+      <item>
+       <widget class="QCheckBox" name="checkBoxHdRumble">
+        <property name="text">
+         <string>Enable HD rumble (wired DualSense)</string>
+        </property>
+        <property name="toolTip">
+         <string>Drives a wired DualSense or DualSense Edge through its haptic voice coils with renhdrum.dll 0.9.0 or newer placed next to eden.exe. Other controllers and the standard rumble are unchanged.</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>
