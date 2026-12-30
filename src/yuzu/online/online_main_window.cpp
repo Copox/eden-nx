@@ -686,38 +686,6 @@ void MainWindow::OnlineLoadFailed() {
 bool MainWindow::OnlineBeforeBoot(u64 title_id) {
     online_title_id = title_id;
 
-    // [Online] Splatoon 3 refuses to boot with any mod OR cheat active on the production
-    // server (same rule as Ryujinx-Online): online play is against real people and the server
-    // can't contradict a modified client. Updates/DLC are unaffected.
-    const bool production_active =
-        Settings::values.enable_online.GetValue() &&
-        Settings::values.online_server_ip.GetValue() ==
-            Settings::values.online_server_ip.GetDefault();
-    if (title_id == kSplatoon3 && production_active) {
-        const FileSys::PatchManager pm{title_id, QtCommon::system->GetFileSystemController(),
-                                       QtCommon::system->GetContentProvider()};
-        QStringList active_mods;
-        for (const auto& patch : pm.GetPatches()) {
-            if (patch.enabled && patch.type == FileSys::PatchType::Mod) {
-                active_mods.push_back(QString::fromStdString(patch.name));
-            }
-        }
-        // Eden lists cheats as Mod patches (there is no separate GetCheats() like Citron's),
-        // so the loop above already covers enabled cheat folders.
-        if (!active_mods.isEmpty()) {
-            LOG_CRITICAL(Frontend,
-                         "[Online] Refusing to boot Splatoon 3: {} mod(s)/cheat(s) enabled",
-                         active_mods.size());
-            QMessageBox::critical(
-                this, tr("Splatoon 3: mods must be disabled"),
-                tr("Splatoon 3 cannot be launched while any mod or cheat is enabled:\n\n%1\n\n"
-                   "Disable them in the game's properties and try again. "
-                   "Updates and DLC are not affected.")
-                    .arg(active_mods.join(QStringLiteral("\n"))));
-            return false;
-        }
-    }
-
     OfferOnlineByamlDownload(title_id);
 #ifdef ENABLE_WEB_SERVICE
     if (WebService::OnlineApi::Features::CloudSaves &&
@@ -745,15 +713,6 @@ void MainWindow::OnlineApplyPerGameWorkarounds(u64 title_id) {
         Settings::values.use_asynchronous_shaders.SetValue(true);
         Settings::values.use_disk_shader_cache.SetGlobal(false);
         Settings::values.use_disk_shader_cache.SetValue(true);
-    }
-    // TEMPORARY (same as Citron Online): resolution scale above 1x doubles Online online
-    // points in Splatoon 2 and 3. Clamp to 1x until the scaling bug is fixed.
-    if (IsSplatoon2(title_id) || title_id == kSplatoon3) {
-        LOG_INFO(Frontend, "[Online] Clamping resolution to 1x for Splatoon (online points)");
-        // Per-game override: SetValue on a setting still using the global value would rewrite
-        // the global resolution (saved on exit) for every other game.
-        Settings::values.resolution_setup.SetGlobal(false);
-        Settings::values.resolution_setup.SetValue(Settings::ResolutionSetup::Res1X);
     }
     // Skyline/ozone patches SSBU at fixed offsets and breaks under Eden's randomized load
     // address (ARCropolis then reports a wrong game version or the game crashes at boot). A
