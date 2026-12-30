@@ -9,6 +9,7 @@
 #include "common/settings.h"
 #include "common/thread.h"
 #include "common/vector_math.h"
+#include "input_common/drivers/renhdrum/renhdrum_pad.h"
 #include "input_common/drivers/sdl_driver.h"
 
 namespace InputCommon {
@@ -39,6 +40,7 @@ public:
         : guid{guid_}, port{port_}, sdl_joystick{joystick, &SDL_JoystickClose},
           sdl_controller{game_controller, &SDL_GameControllerClose} {
         EnableMotion();
+        InitHdRumble();
     }
 
     void EnableMotion() {
@@ -172,6 +174,45 @@ public:
         return is_vibration_tested;
     }
 
+    void InitHdRumble() {
+        if (!sdl_joystick || !Settings::values.enable_hd_rumble.GetValue()) {
+            return;
+        }
+
+        hd_rumble = RenHDrum::RenHDrumPad::Create(sdl_joystick.get());
+    }
+
+    void CleanupHdRumble() {
+        if (!hd_rumble) {
+            return;
+        }
+
+        hd_rumble->Cleanup();
+        hd_rumble.reset();
+    }
+
+    // Returns true when HD rumble took this half of the vibration.
+    bool HdRumbleVibrate(bool is_right, const Common::Input::VibrationStatus& vibration,
+                         std::int64_t now_us) {
+        if (!hd_rumble || !sdl_joystick) {
+            return false;
+        }
+
+        return hd_rumble->Push(is_right, vibration, now_us);
+    }
+
+    void HdRumbleMaintain(std::int64_t now_us) {
+        if (!hd_rumble || !sdl_joystick) {
+            return;
+        }
+
+        hd_rumble->Maintain(sdl_joystick.get(), now_us);
+    }
+
+    bool IsHdRumbleActive() const {
+        return hd_rumble && hd_rumble->IsStreaming();
+    }
+
     /**
      * The Pad identifier of the joystick
      */
@@ -206,8 +247,10 @@ public:
     }
 
     void SetSDLJoystick(SDL_Joystick* joystick, SDL_GameController* controller) {
+        CleanupHdRumble();
         sdl_joystick.reset(joystick);
         sdl_controller.reset(controller);
+        InitHdRumble();
     }
 
     bool IsJoyconLeft() const {
@@ -288,6 +331,8 @@ private:
     int port;
     std::unique_ptr<SDL_Joystick, decltype(&SDL_JoystickClose)> sdl_joystick;
     std::unique_ptr<SDL_GameController, decltype(&SDL_GameControllerClose)> sdl_controller;
+    // Declared after the SDL handles so it is destroyed before them.
+    std::unique_ptr<RenHDrum::RenHDrumPad> hd_rumble;
     mutable std::mutex mutex;
 
     u64 last_motion_update{};
@@ -423,6 +468,29 @@ void SDLDriver::CloseJoystick(SDL_Joystick* sdl_joystick) {
 void SDLDriver::PumpEvents() const {
     if (initialized) {
         SDL_PumpEvents();
+    }
+
+    if (!RenHDrum::RenHDrumPad::AnyActive()) {
+        return;
+    }
+
+    // Copied under the map lock and ticked outside it: an SDL call must never run while it is held.
+    std::vector<std::shared_ptr<SDLJoystick>> joysticks;
+
+    {
+        std::scoped_lock lock{joystick_map_mutex};
+
+        for (const auto& entry : joystick_map) {
+            joysticks.insert(joysticks.end(), entry.second.begin(), entry.second.end());
+        }
+    }
+
+    const std::int64_t now_us = RenHDrum::RenHDrumPad::NowMicroseconds();
+
+    for (const auto& joystick : joysticks) {
+        if (joystick) {
+            joystick->HdRumbleMaintain(now_us);
+        }
     }
 }
 
@@ -618,6 +686,14 @@ Common::Input::DriverResult SDLDriver::SetVibration(
     const PadIdentifier& identifier, const Common::Input::VibrationStatus& vibration) {
     const auto joystick =
         GetSDLJoystickByGUID(identifier.guid.RawString(), static_cast<int>(identifier.port));
+
+    // HD rumble follows the left/right half of the emulated controller through this tag. It takes
+    // the raw amplitudes and frequencies the game sent, not the SDL curve below.
+    if (joystick && joystick->HdRumbleVibrate(identifier.pad == 1, vibration,
+                                              RenHDrum::RenHDrumPad::NowMicroseconds())) {
+        return Common::Input::DriverResult::Success;
+    }
+
     const auto process_amplitude_exp = [](f32 amplitude, f32 factor) {
         return (amplitude + std::pow(amplitude, factor)) * 0.5f * 0xFFFF;
     };
@@ -655,6 +731,11 @@ bool SDLDriver::IsVibrationEnabled(const PadIdentifier& identifier) {
     const auto joystick =
         GetSDLJoystickByGUID(identifier.guid.RawString(), static_cast<int>(identifier.port));
 
+    // A pad driven by the library always rumbles, no round-trip probe is needed.
+    if (joystick && joystick->IsHdRumbleActive()) {
+        return true;
+    }
+
     static constexpr Common::Input::VibrationStatus test_vibration{
         .low_amplitude = 1,
         .low_frequency = 160.0f,
@@ -688,6 +769,13 @@ bool SDLDriver::IsVibrationEnabled(const PadIdentifier& identifier) {
 
     joystick->EnableVibration(true);
     return true;
+}
+
+bool SDLDriver::IsHdRumbleActive(const PadIdentifier& identifier) {
+    const auto joystick =
+        GetSDLJoystickByGUID(identifier.guid.RawString(), static_cast<int>(identifier.port));
+
+    return joystick && joystick->IsHdRumbleActive();
 }
 
 void SDLDriver::SendVibrations() {
