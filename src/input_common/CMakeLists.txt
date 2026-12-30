@@ -11,6 +11,9 @@ add_library(input_common STATIC
     drivers/keyboard.h
     drivers/mouse.cpp
     drivers/mouse.h
+    drivers/renhdrum/renhdrum_abi.h
+    drivers/renhdrum/renhdrum_loader.cpp
+    drivers/renhdrum/renhdrum_loader.h
     drivers/tas_input.cpp
     drivers/tas_input.h
     drivers/touch_screen.cpp
@@ -57,6 +60,8 @@ else()
     target_sources(input_common PRIVATE
         drivers/joycon.cpp
         drivers/joycon.h
+        drivers/renhdrum/renhdrum_pad.cpp
+        drivers/renhdrum/renhdrum_pad.h
         drivers/sdl_driver.cpp
         drivers/sdl_driver.h
         helpers/joycon_driver.cpp
